@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fatura do mês</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+// ================== CONFIGURAÇÃO (altere aqui) ==================
+const CODIGO_ENTRADA = "";       // código que a cliente escreve para entrar ("" = sem código)
+const WHATSAPP_NUMERO = "";            // opcional: n.º para onde enviar se o telemóvel não partilhar ficheiros, ex: "351912345678"
+
+// Descrição, Unidades, Preço (€)
+const ITENS = [
+  ["Papel higiénico", "Un", 20.00],
+  ["Esfoliante mãos", "Un 5 Lt", 37.00],
+  ["Detergente do chão", "Un 5 Lt", 19.00],
+  ["detergente máquina", "Un 5 Lt", 22.00],
+  ["Lixívia", "UN 3 Lt", 2.90],
+  ["Detergente p/ chão de fábrica", "Un 5 Lt", 21.00],
+  ["Interfolhas", "Un", 39.00],
+  ["Detergente para vidros", "Un", 3.20],
+  ["Sonasol", "Lt", 9.00],
+  ["Limpa móveis", "Lt", 4.20],
+  ["Panos microfibra", "Un", 4.00],
+  ["Ambientador", "Un", 15.00],
+  ["Detergente chão de madeira", "Un 5 Lt", 15.00],
+  ["Sabão em barra", "Un", 2.60],
+  ["Toalhas p/mãos", "Un", 30.00],
+  ["Sacos do lixo", "Un", 2.90],
+  ["Bobines de papel", "Un", 32.00],
+  ["Pastilhas para máquina", "Un", 43.00],
+  ["Fary pastilhas", "Un", 30.00],
+  ["Esfergonas", "Un", 4.30],
+  ["Esponjas e escovas", "Un", 1.50],
+  ["Sabonete Concentrado", "Un 5 Lt", 17.00],
+  ["Desinfetante Casa De Banho", "Un", 2.30],
+  ["Mistolim", "Un", 5.90],
+  ["Serviço de máquina de lavar chão", "Hr", 15.00],
+  ["Horas de serviço de limpeza", "Hr", 10.00],
+];
+// ================================================================
+</script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 20px; background: #f4f1ea; color: #222; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 14px 150px; }
+  h1 { font-size: 28px; margin: 8px 0 4px; }
+  .ajuda { font-size: 19px; color: #555; margin: 0 0 16px; }
+  label.mes { display: block; font-weight: bold; margin-bottom: 6px; }
+  select, input { font-size: 22px; font-family: inherit; }
+  select { width: 100%; padding: 10px; border: 2px solid #999; border-radius: 10px; background: #fff; margin-bottom: 18px; }
+  .item { display: flex; align-items: center; gap: 10px; background: #fff; border: 2px solid #ddd; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .item.cheio { border-color: #2e8b57; background: #eef8f1; }
+  .item .nome { flex: 1; }
+  .item .nome b { display: block; font-size: 20px; }
+  .item .nome small { color: #666; font-size: 16px; }
+  .item input { width: 90px; padding: 10px; text-align: center; border: 2px solid #888; border-radius: 10px; }
+  .barra { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 2px solid #ccc; padding: 10px 14px 14px; }
+  .barra .in { max-width: 640px; margin: 0 auto; }
+  .total { font-size: 22px; margin-bottom: 8px; text-align: center; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 18px; font-size: 24px; font-weight: bold; cursor: pointer; }
+  .verde { background: #25a244; color: #fff; }
+  .cinza { background: #e2e2e2; color: #333; font-size: 18px; padding: 12px; margin-top: 18px; }
+  #entrada { max-width: 420px; margin: 80px auto; padding: 20px; text-align: center; }
+  #entrada input { width: 100%; padding: 16px; text-align: center; border: 2px solid #888; border-radius: 12px; margin: 16px 0; letter-spacing: 6px; }
+  .erro { color: #c00; min-height: 26px; }
+  #aviso { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); align-items: center; justify-content: center; padding: 20px; }
+  #aviso .caixa { background: #fff; border-radius: 16px; padding: 24px; max-width: 460px; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- Ecrã do código -->
+<div id="entrada" style="display:none">
+  <h1>Bem-vinda 👋</h1>
+  <p class="ajuda">Escreva o código e carregue em <b>Entrar</b>.</p>
+  <input id="codigo" type="password" inputmode="numeric" autocomplete="off">
+  <div class="erro" id="erroCodigo"></div>
+  <button class="btn verde" onclick="entrar()">Entrar</button>
+</div>
+
+<!-- Ecrã do formulário -->
+<div id="app" style="display:none">
+  <div class="wrap">
+    <h1>Fatura do mês</h1>
+    <p class="ajuda">Escreva só as <b>quantidades</b> que usou. Deixe em branco o que não usou.<br>No fim carregue no botão verde.</p>
+    <label class="mes" for="mes">Mês:</label>
+    <select id="mes"></select>
+    <div id="lista"></div>
+    <button class="btn cinza" onclick="limpar()">Apagar tudo e começar de novo</button>
+  </div>
+  <div class="barra"><div class="in">
+    <div class="total">Total: <b id="total">0,00 €</b></div>
+    <button class="btn verde" onclick="enviar()">📤 Enviar pelo WhatsApp</button>
+  </div></div>
+</div>
+
+<!-- Aviso (quando o telemóvel não consegue partilhar diretamente) -->
+<div id="aviso"><div class="caixa">
+  <p id="avisoTexto"></p>
+  <button class="btn verde" onclick="document.getElementById('aviso').style.display='none'">OK</button>
+</div></div>
+
+<script>
+const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const GUARDAR = "fatura_quantidades";
+
+// 1 321,70 €  (formato igual ao da folha)
+function euros(v) {
+  const [int, dec] = Math.abs(v).toFixed(2).split(".");
+  return (v < 0 ? "-" : "") + int.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + "," + dec + " €";
+}
+function numero(txt) {
+  const n = parseFloat(String(txt).replace(",", ".").trim());
+  return isFinite(n) && n > 0 ? n : 0;
+}
+function qtdTexto(n) { return n ? String(n).replace(".", ",") : ""; }
+
+// ---------- Entrada ----------
+function entrar() {
+  if (document.getElementById("codigo").value.trim() === CODIGO_ENTRADA) {
+    localStorage.setItem("fatura_ok", CODIGO_ENTRADA);
+    mostrarApp();
+  } else {
+    document.getElementById("erroCodigo").textContent = "Código errado. Tente outra vez.";
+  }
+}
+document.getElementById("codigo").addEventListener("keydown", e => { if (e.key === "Enter") entrar(); });
+
+// ---------- Formulário ----------
+function mostrarApp() {
+  document.getElementById("entrada").style.display = "none";
+  document.getElementById("app").style.display = "block";
+
+  // Meses: até dia 20 assume o mês anterior
+  const hoje = new Date();
+  const base = new Date(hoje.getFullYear(), hoje.getMonth() - (hoje.getDate() <= 20 ? 1 : 0), 1);
+  const sel = document.getElementById("mes");
+  for (let i = -2; i <= 1; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
+    const o = new Option(MESES[d.getMonth()] + " " + d.getFullYear(), d.getFullYear() + "-" + d.getMonth());
+    if (i === 0) o.selected = true;
+    sel.add(o);
+  }
+
+  const guardado = JSON.parse(localStorage.getItem(GUARDAR) || "{}");
+  const lista = document.getElementById("lista");
+  ITENS.forEach(([nome, un, preco], i) => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `<div class="nome"><b></b><small></small></div>
+      <input type="text" inputmode="decimal" placeholder="0" aria-label="">`;
+    div.querySelector("b").textContent = nome;
+    div.querySelector("small").textContent = un + " · " + euros(preco);
+    const inp = div.querySelector("input");
+    inp.setAttribute("aria-label", "Quantidade de " + nome);
+    inp.value = guardado[i] || "";
+    inp.dataset.i = i;
+    inp.addEventListener("input", atualizar);
+    lista.appendChild(div);
+  });
+  atualizar();
+}
+
+function quantidades() {
+  return [...document.querySelectorAll("#lista input")].map(inp => numero(inp.value));
+}
+
+function atualizar() {
+  const q = quantidades();
+  const guardar = {};
+  document.querySelectorAll("#lista input").forEach((inp, i) => {
+    inp.parentElement.classList.toggle("cheio", q[i] > 0);
+    if (inp.value.trim()) guardar[i] = inp.value.trim();
+  });
+  localStorage.setItem(GUARDAR, JSON.stringify(guardar));
+  const total = ITENS.reduce((s, it, i) => s + it[2] * q[i], 0);
+  document.getElementById("total").textContent = euros(total);
+}
+
+function limpar() {
+  if (!confirm("Quer mesmo apagar todas as quantidades?")) return;
+  document.querySelectorAll("#lista input").forEach(inp => inp.value = "");
+  atualizar();
+  window.scrollTo(0, 0);
+}
+
+function nomeMes() {
+  const [a, m] = document.getElementById("mes").value.split("-").map(Number);
+  return MESES[m] + " " + a;
+}
+
+// ---------- PDF ----------
+function criarPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  const q = quantidades();
+  const cols = [175, 85, 85, 85, 85];               // larguras
+  const larg = cols.reduce((a, b) => a + b, 0);
+  const x0 = (842 - larg) / 2, h = 17.5;
+  let y = 45;
+
+  doc.setFont("helvetica", "bold"); doc.setFontSize(13);
+  doc.text("Mês: " + nomeMes(), x0, y);
+  y += 12;
+
+  function linha(cel, negrito) {
+    doc.setFont("helvetica", negrito ? "bold" : "normal"); doc.setFontSize(9.5);
+    let x = x0;
+    cel.forEach((txt, c) => {
+      doc.rect(x, y, cols[c], h);
+      const direita = c >= 2 && !negrito && txt !== "Soma";
+      if (direita) doc.text(txt, x + cols[c] - 4, y + 12, { align: "right" });
+      else doc.text(txt, x + 4, y + 12);
+      x += cols[c];
+    });
+    y += h;
+  }
+
+  doc.setLineWidth(0.6);
+  linha(["Descrição", "Unidades", "Quant", "Preço", "Valor"], true);
+  let total = 0;
+  ITENS.forEach(([nome, un, preco], i) => {
+    const valor = preco * q[i];
+    total += valor;
+    linha([nome, un, qtdTexto(q[i]), euros(preco), euros(valor)]);
+  });
+  linha(["", "", "Soma", "", euros(total)]);
+  return { doc, total };
+}
+
+async function enviar() {
+  const { doc, total } = criarPDF();
+  const nomeFicheiro = "Fatura " + nomeMes() + ".pdf";
+  const ficheiro = new File([doc.output("blob")], nomeFicheiro, { type: "application/pdf" });
+  const texto = "Fatura de " + nomeMes() + " – Total " + euros(total);
+
+  // Telemóvel: abre a janela "Partilhar" -> escolher WhatsApp
+  if (navigator.canShare && navigator.canShare({ files: [ficheiro] })) {
+    try { await navigator.share({ files: [ficheiro], title: nomeFicheiro, text: texto }); }
+    catch (e) { /* cancelou */ }
+    return;
+  }
+
+  // Computador / telemóvel antigo: guarda o PDF e abre o WhatsApp
+  doc.save(nomeFicheiro);
+  let msg = "O PDF foi guardado no aparelho (pasta Transferências).<br>Agora anexe-o no WhatsApp.";
+  if (WHATSAPP_NUMERO) {
+    window.open("https://wa.me/" + WHATSAPP_NUMERO + "?text=" + encodeURIComponent(texto), "_blank");
+    msg = "O PDF foi guardado (pasta Transferências).<br>O WhatsApp vai abrir: carregue no 📎 e escolha o PDF.";
+  }
+  document.getElementById("avisoTexto").innerHTML = msg;
+  document.getElementById("aviso").style.display = "flex";
+}
+
+// ---------- Início ----------
+if (!CODIGO_ENTRADA || localStorage.getItem("fatura_ok") === CODIGO_ENTRADA) mostrarApp();
+else document.getElementById("entrada").style.display = "block";
+</script>
+</body>
+</html>
