@@ -8,9 +8,9 @@
 <script>
 // ================== CONFIGURAÇÃO (altere aqui) ==================
 const CODIGO_ENTRADA = "";       // código que a cliente escreve para entrar ("" = sem código)
-const WHATSAPP_NUMERO = "";            // opcional: n.º para onde enviar se o telemóvel não partilhar ficheiros, ex: "351912345678"
+const WHATSAPP_NUMERO = "";      // opcional: n.º para onde enviar se o telemóvel não partilhar ficheiros, ex: "351912345678"
 
-// Descrição, Unidades, Preço (€)
+// Descrição, Unidades, Preço habitual (€) — a cliente pode mudar o preço em cada mês
 const ITENS = [
   ["Papel higiénico", "Un", 20.00],
   ["Esfoliante mãos", "Un 5 Lt", 37.00],
@@ -44,24 +44,30 @@ const ITENS = [
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 20px; background: #f4f1ea; color: #222; }
-  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 14px 150px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 14px 160px; }
   h1 { font-size: 28px; margin: 8px 0 4px; }
+  h2 { font-size: 22px; margin: 26px 0 8px; }
   .ajuda { font-size: 19px; color: #555; margin: 0 0 16px; }
   label.mes { display: block; font-weight: bold; margin-bottom: 6px; }
   select, input { font-size: 22px; font-family: inherit; }
   select { width: 100%; padding: 10px; border: 2px solid #999; border-radius: 10px; background: #fff; margin-bottom: 18px; }
-  .item { display: flex; align-items: center; gap: 10px; background: #fff; border: 2px solid #ddd; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .item { background: #fff; border: 2px solid #ddd; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
   .item.cheio { border-color: #2e8b57; background: #eef8f1; }
-  .item .nome { flex: 1; }
-  .item .nome b { display: block; font-size: 20px; }
-  .item .nome small { color: #666; font-size: 16px; }
-  .item input { width: 90px; padding: 10px; text-align: center; border: 2px solid #888; border-radius: 10px; }
+  .item .nome { font-weight: bold; margin-bottom: 8px; }
+  .item .nome small { font-weight: normal; color: #666; font-size: 16px; }
+  .campos { display: flex; gap: 10px; align-items: flex-end; }
+  .campos label { flex: 1; font-size: 15px; color: #555; }
+  .campos input { display: block; width: 100%; margin-top: 3px; padding: 10px; text-align: center; border: 2px solid #888; border-radius: 10px; background: #fff; }
+  .campos .valor { flex: 1; text-align: right; font-size: 18px; padding-bottom: 12px; color: #333; }
+  .extra input.txt { width: 100%; padding: 10px; border: 2px solid #888; border-radius: 10px; margin-bottom: 8px; text-align: left; }
+  .tirar { float: right; border: 0; background: none; color: #b00; font-size: 16px; cursor: pointer; padding: 2px 4px; }
   .barra { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 2px solid #ccc; padding: 10px 14px 14px; }
   .barra .in { max-width: 640px; margin: 0 auto; }
   .total { font-size: 22px; margin-bottom: 8px; text-align: center; }
   .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 18px; font-size: 24px; font-weight: bold; cursor: pointer; }
   .verde { background: #25a244; color: #fff; }
-  .cinza { background: #e2e2e2; color: #333; font-size: 18px; padding: 12px; margin-top: 18px; }
+  .azul { background: #e3eefc; color: #1a4f9c; font-size: 20px; padding: 14px; border: 2px dashed #1a4f9c; }
+  .cinza { background: #e2e2e2; color: #333; font-size: 18px; padding: 12px; margin-top: 24px; }
   #entrada { max-width: 420px; margin: 80px auto; padding: 20px; text-align: center; }
   #entrada input { width: 100%; padding: 16px; text-align: center; border: 2px solid #888; border-radius: 12px; margin: 16px 0; letter-spacing: 6px; }
   .erro { color: #c00; min-height: 26px; }
@@ -84,10 +90,15 @@ const ITENS = [
 <div id="app" style="display:none">
   <div class="wrap">
     <h1>Fatura do mês</h1>
-    <p class="ajuda">Escreva só as <b>quantidades</b> que usou. Deixe em branco o que não usou.<br>No fim carregue no botão verde.</p>
+    <p class="ajuda">Escreva a <b>quantidade</b> do que usou. Se pagou outro preço, mude o <b>preço</b>.<br>Deixe em branco o que não usou. No fim carregue no botão verde.</p>
     <label class="mes" for="mes">Mês:</label>
     <select id="mes"></select>
     <div id="lista"></div>
+
+    <h2>Outros produtos</h2>
+    <div id="extras"></div>
+    <button class="btn azul" onclick="novoExtra()">+ Acrescentar outro produto</button>
+
     <button class="btn cinza" onclick="limpar()">Apagar tudo e começar de novo</button>
   </div>
   <div class="barra"><div class="in">
@@ -104,29 +115,66 @@ const ITENS = [
 
 <script>
 const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-const GUARDAR = "fatura_quantidades";
+const GUARDAR = "fatura_v2";
 
 // 1 321,70 €  (formato igual ao da folha)
 function euros(v) {
   const [int, dec] = Math.abs(v).toFixed(2).split(".");
   return (v < 0 ? "-" : "") + int.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + "," + dec + " €";
 }
+function preco2txt(v) { return v.toFixed(2).replace(".", ","); }
 function numero(txt) {
-  const n = parseFloat(String(txt).replace(",", ".").trim());
+  const n = parseFloat(String(txt).replace(/\s|€/g, "").replace(",", "."));
   return isFinite(n) && n > 0 ? n : 0;
 }
-function qtdTexto(n) { return n ? String(n).replace(".", ",") : ""; }
+function qtdTexto(n) { return String(n).replace(".", ","); }
+function ler(k, def) { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } }
+function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
 // ---------- Entrada ----------
 function entrar() {
   if (document.getElementById("codigo").value.trim() === CODIGO_ENTRADA) {
-    localStorage.setItem("fatura_ok", CODIGO_ENTRADA);
+    gravar("fatura_ok", CODIGO_ENTRADA);
     mostrarApp();
   } else {
     document.getElementById("erroCodigo").textContent = "Código errado. Tente outra vez.";
   }
 }
 document.getElementById("codigo").addEventListener("keydown", e => { if (e.key === "Enter") entrar(); });
+
+// ---------- Cartões ----------
+function cartao(nome, un, qtd, preco, extra) {
+  const div = document.createElement("div");
+  div.className = "item" + (extra ? " extra" : "");
+  div.innerHTML = (extra
+      ? `<button class="tirar" type="button">✕ Tirar</button>
+         <input class="txt nomeIn" type="text" placeholder="Nome do produto">`
+      : `<div class="nome"><span></span> <small></small></div>`) +
+    `<div class="campos">
+       <label>Quantidade<input class="q" type="text" inputmode="decimal" placeholder="0"></label>
+       <label>Preço €<input class="p" type="text" inputmode="decimal"></label>
+       <div class="valor"></div>
+     </div>`;
+  if (extra) {
+    div.querySelector(".nomeIn").value = nome;
+    div.querySelector(".tirar").onclick = () => { div.remove(); atualizar(); };
+  } else {
+    div.querySelector(".nome span").textContent = nome;
+    div.querySelector(".nome small").textContent = "(" + un + ")";
+  }
+  div.querySelector(".q").value = qtd || "";
+  div.querySelector(".p").value = preco;
+  div.dataset.un = un;
+  div.addEventListener("input", atualizar);
+  return div;
+}
+
+function novoExtra() {
+  const d = cartao("", "Un", "", "", true);
+  document.getElementById("extras").appendChild(d);
+  d.querySelector(".nomeIn").focus();
+  atualizar();
+}
 
 // ---------- Formulário ----------
 function mostrarApp() {
@@ -144,46 +192,45 @@ function mostrarApp() {
     sel.add(o);
   }
 
-  const guardado = JSON.parse(localStorage.getItem(GUARDAR) || "{}");
+  const g = ler(GUARDAR, {});
   const lista = document.getElementById("lista");
   ITENS.forEach(([nome, un, preco], i) => {
-    const div = document.createElement("div");
-    div.className = "item";
-    div.innerHTML = `<div class="nome"><b></b><small></small></div>
-      <input type="text" inputmode="decimal" placeholder="0" aria-label="">`;
-    div.querySelector("b").textContent = nome;
-    div.querySelector("small").textContent = un + " · " + euros(preco);
-    const inp = div.querySelector("input");
-    inp.setAttribute("aria-label", "Quantidade de " + nome);
-    inp.value = guardado[i] || "";
-    inp.dataset.i = i;
-    inp.addEventListener("input", atualizar);
-    lista.appendChild(div);
+    const s = (g.itens || {})[i] || {};
+    lista.appendChild(cartao(nome, un, s.q, s.p !== undefined ? s.p : preco2txt(preco), false));
   });
+  (g.extras || []).forEach(e => document.getElementById("extras").appendChild(cartao(e.n, "Un", e.q, e.p, true)));
   atualizar();
 }
 
-function quantidades() {
-  return [...document.querySelectorAll("#lista input")].map(inp => numero(inp.value));
+// Todas as linhas: [descrição, unidade, quantidade, preço]
+function linhas() {
+  return [...document.querySelectorAll("#lista .item, #extras .item")].map(div => {
+    const nomeIn = div.querySelector(".nomeIn");
+    const nome = nomeIn ? nomeIn.value.trim() : div.querySelector(".nome span").textContent;
+    return [nome, div.dataset.un, numero(div.querySelector(".q").value), numero(div.querySelector(".p").value), div];
+  });
 }
 
 function atualizar() {
-  const q = quantidades();
-  const guardar = {};
-  document.querySelectorAll("#lista input").forEach((inp, i) => {
-    inp.parentElement.classList.toggle("cheio", q[i] > 0);
-    if (inp.value.trim()) guardar[i] = inp.value.trim();
+  let total = 0;
+  const g = { itens: {}, extras: [] };
+  linhas().forEach(([nome, un, q, p, div], i) => {
+    const v = q * p;
+    total += v;
+    div.classList.toggle("cheio", q > 0);
+    div.querySelector(".valor").textContent = q > 0 ? "= " + euros(v) : "";
+    const qTxt = div.querySelector(".q").value.trim(), pTxt = div.querySelector(".p").value.trim();
+    if (div.querySelector(".nomeIn")) g.extras.push({ n: nome, q: qTxt, p: pTxt });
+    else g.itens[i] = { q: qTxt, p: pTxt };
   });
-  localStorage.setItem(GUARDAR, JSON.stringify(guardar));
-  const total = ITENS.reduce((s, it, i) => s + it[2] * q[i], 0);
+  gravar(GUARDAR, g);
   document.getElementById("total").textContent = euros(total);
 }
 
 function limpar() {
-  if (!confirm("Quer mesmo apagar todas as quantidades?")) return;
-  document.querySelectorAll("#lista input").forEach(inp => inp.value = "");
-  atualizar();
-  window.scrollTo(0, 0);
+  if (!confirm("Quer mesmo apagar todas as quantidades e voltar aos preços habituais?")) return;
+  gravar(GUARDAR, {});
+  location.reload();
 }
 
 function nomeMes() {
@@ -191,14 +238,16 @@ function nomeMes() {
   return MESES[m] + " " + a;
 }
 
-// ---------- PDF ----------
+// ---------- PDF (lista completa; outros produtos só se usados) ----------
 function criarPDF() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
-  const q = quantidades();
-  const cols = [175, 85, 85, 85, 85];               // larguras
+  const todas = linhas().filter(l => !l[4].querySelector(".nomeIn") || l[2] > 0);
+  const n = todas.filter(l => l[2] > 0).length;
+  const cols = [175, 85, 85, 85, 85];
   const larg = cols.reduce((a, b) => a + b, 0);
-  const x0 = (842 - larg) / 2, h = 17.5;
+  const x0 = (842 - larg) / 2;
+  const h = Math.min(17.5, (595 - 57 - 20) / (todas.length + 2));   // cabe sempre numa folha
   let y = 45;
 
   doc.setFont("helvetica", "bold"); doc.setFontSize(13);
@@ -206,13 +255,13 @@ function criarPDF() {
   y += 12;
 
   function linha(cel, negrito) {
-    doc.setFont("helvetica", negrito ? "bold" : "normal"); doc.setFontSize(9.5);
+    doc.setFont("helvetica", negrito ? "bold" : "normal"); doc.setFontSize(Math.min(9.5, h * 0.55));
     let x = x0;
+    const ty = y + h * 0.69;
     cel.forEach((txt, c) => {
       doc.rect(x, y, cols[c], h);
-      const direita = c >= 2 && !negrito && txt !== "Soma";
-      if (direita) doc.text(txt, x + cols[c] - 4, y + 12, { align: "right" });
-      else doc.text(txt, x + 4, y + 12);
+      if (c >= 2 && !negrito && txt !== "Soma") doc.text(txt, x + cols[c] - 4, ty, { align: "right" });
+      else doc.text(doc.splitTextToSize(txt, cols[c] - 8)[0] || "", x + 4, ty);
       x += cols[c];
     });
     y += h;
@@ -221,17 +270,20 @@ function criarPDF() {
   doc.setLineWidth(0.6);
   linha(["Descrição", "Unidades", "Quant", "Preço", "Valor"], true);
   let total = 0;
-  ITENS.forEach(([nome, un, preco], i) => {
-    const valor = preco * q[i];
-    total += valor;
-    linha([nome, un, qtdTexto(q[i]), euros(preco), euros(valor)]);
+  todas.forEach(([nome, un, q, p]) => {
+    total += q * p;
+    linha([nome || "Outro", un, q > 0 ? qtdTexto(q) : "", euros(p), euros(q * p)]);
   });
   linha(["", "", "Soma", "", euros(total)]);
-  return { doc, total };
+  return { doc, total, n };
 }
 
 async function enviar() {
-  const { doc, total } = criarPDF();
+  const semNome = [...document.querySelectorAll("#extras .item")].find(d => !d.querySelector(".nomeIn").value.trim() && numero(d.querySelector(".q").value) > 0);
+  if (semNome) { aviso("Falta escrever o <b>nome</b> de um dos outros produtos."); semNome.querySelector(".nomeIn").focus(); return; }
+
+  const { doc, total, n } = criarPDF();
+  if (!n) { aviso("Ainda não escreveu nenhuma quantidade."); return; }
   const nomeFicheiro = "Fatura " + nomeMes() + ".pdf";
   const ficheiro = new File([doc.output("blob")], nomeFicheiro, { type: "application/pdf" });
   const texto = "Fatura de " + nomeMes() + " – Total " + euros(total);
@@ -250,12 +302,16 @@ async function enviar() {
     window.open("https://wa.me/" + WHATSAPP_NUMERO + "?text=" + encodeURIComponent(texto), "_blank");
     msg = "O PDF foi guardado (pasta Transferências).<br>O WhatsApp vai abrir: carregue no 📎 e escolha o PDF.";
   }
-  document.getElementById("avisoTexto").innerHTML = msg;
+  aviso(msg);
+}
+
+function aviso(html) {
+  document.getElementById("avisoTexto").innerHTML = html;
   document.getElementById("aviso").style.display = "flex";
 }
 
 // ---------- Início ----------
-if (!CODIGO_ENTRADA || localStorage.getItem("fatura_ok") === CODIGO_ENTRADA) mostrarApp();
+if (!CODIGO_ENTRADA || ler("fatura_ok", null) === CODIGO_ENTRADA) mostrarApp();
 else document.getElementById("entrada").style.display = "block";
 </script>
 </body>
